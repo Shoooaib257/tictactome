@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt's Storybook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Pirata+One&display=swap">
+<style>
+/* Layout: a beach of sand fills the screen; the book lies on it, first buried and closed,
+   then open in a gentle 3D tilt. Inside, the pages are castle walls. */
+:root {
+  color-scheme: light;
+  --sand: #cfae7f;
+  --sand-deep: #b8915f;
+  --stone: #ebe2cd;
+  --plaster: #f6efdf;
+  --edge: #e9dfc8;
+  --edge-line: #cdbf9f;
+  --cover: #7a5a3a;
+  --cover-edge: #5b4129;
+  --gold: #e9c47c;
+  --ink: #3a2f25;
+  --shadow: #4a3520;
+  --page-tint: #ffffff;
+  --coral: #ff5a5f; --teal: #00a39a; --sun: #ffc93c; --grape: #9b5de5;
+  --display: 'Pirata One', 'Georgia', serif;
+  --body: 'Andika', 'Trebuchet MS', sans-serif;
+  --dusk: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --sand: #6e5a43; --sand-deep: #574632; --stone: #4a4237; --plaster: #2f2a24; --edge: #8c7f69; --edge-line: #6e634f;
+    --cover: #5a412a; --cover-edge: #3d2c1c; --ink: #f3e6cc; --shadow: #120c06; --page-tint: #77695a;
+    --dusk: brightness(.55) saturate(.8) hue-rotate(-8deg);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sand: #6e5a43; --sand-deep: #574632; --stone: #4a4237; --plaster: #2f2a24; --edge: #8c7f69; --edge-line: #6e634f;
+  --cover: #5a412a; --cover-edge: #3d2c1c; --ink: #f3e6cc; --shadow: #120c06; --page-tint: #77695a;
+    --dusk: brightness(.55) saturate(.8) hue-rotate(-8deg);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; }
+body {
+  margin: 0; min-height: 100%; padding: 24px 16px; overflow-x: hidden; color: var(--ink);
+  font: 17px/1.5 var(--body);
+  background: var(--sand);
+}
+/* The beach is the photo, fixed to the screen. The sand over the book is cut from the same photo. */
+.shore { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: url(assets/beach.webp) center / cover, var(--sand); filter: var(--dusk); }
+
+/* ---------- the opening film ---------- */
+.film {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; padding: 0 16px 12vh; cursor: pointer;
+  background: #1c1418 url(assets/beach.webp) center / cover; color: #fff8ec; text-align: center;
+  opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s;
+}
+.film.shown { opacity: 1; visibility: visible; transition: opacity .8s ease; }
+.film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.film.still video { display: none; }
+.film::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 45%, #1c1418b0); pointer-events: none; }
+.film-words { position: relative; z-index: 1; display: grid; gap: 6px; }
+.film-words h1 { font-size: clamp(2.6rem, 9vw, 4.8rem); text-shadow: 0 3px 18px #000a; }
+.film-words p { margin: 0; font-size: 1.2rem; letter-spacing: .04em; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
+.film-sound { position: absolute; z-index: 1; top: 16px; right: 16px; font-size: 1rem; padding: 4px 14px; }
+main { position: relative; z-index: 1; width: min(1000px, 100%); margin: 0 auto; display: grid; justify-items: center; gap: 18px; }
+h1, h2 { font-family: var(--display); font-weight: 400; text-wrap: balance; margin: 0; line-height: 1.05; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 4px solid var(--grape); outline-offset: 3px; }
+a { color: inherit; }
+
+.btn {
+  font-family: var(--display); font-size: 1.25rem; padding: 6px 22px; color: var(--ink);
+  border: 3px solid var(--ink); border-radius: 10px; background: var(--plaster); box-shadow: 0 4px 0 var(--ink);
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.sun { background: var(--sun); color: #3a2f25; }
+.btn.teal { background: var(--teal); color: #fff; }
+
+/* ---------- closed book: a real box ---------- */
+.scene { position: relative; display: grid; place-items: center; padding: 40px 10px 30px; }
+#closed { --w: min(290px, 70vw); --h: calc(var(--w) * 1.36); --d: 44px; perspective: 1400px; }
+.box {
+  position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d;
+  transform: rotateX(24deg) rotateZ(-5deg); transition: transform .9s cubic-bezier(.5, 0, .3, 1);
+}
+#closed.back .box { transform: rotateX(24deg) rotateZ(5deg) rotateY(180deg); }
+#closed.instant .box { transition: none; }
+#closed.hop { animation: hop .55s ease-in-out 2; }
+@keyframes hop { 25% { transform: scale(1.05, .93); } 60% { transform: translateY(-70px) scale(.97, 1.04); } 90% { transform: scale(1.06, .92); } }
+.box > * { position: absolute; backface-visibility: hidden; }
+.shadow {
+  position: absolute; left: 14%; top: 18%; width: 100%; height: 92%; border-radius: 12px;
+  background: var(--shadow); opacity: .35; filter: blur(14px); transform: translateZ(calc(var(--d) / -2 - 2px));
+}
+.cover-face {
+  inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 20px 18px; text-align: center; color: var(--gold); border: 0; border-radius: 4px 12px 12px 4px;
+  background: linear-gradient(90deg, #00000040, transparent 9%, #ffffff12 11%, transparent 14%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='turbulence' baseFrequency='.045' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2  0 0 0 0 .13  0 0 0 0 .06  0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23l)'/%3E%3C/svg%3E"), var(--cover);
+  box-shadow: inset 0 0 0 8px var(--cover), inset 0 0 0 10px var(--gold), inset 0 0 30px #00000066;
+}
+.front { transform: translateZ(calc(var(--d) / 2)); transform-origin: left center; transition: transform .8s ease-in; }
+#closed.opening .front { transform: translateZ(calc(var(--d) / 2)) rotateY(-165deg); }
+/* While the cover swings, the book settles flat and slides so its spine sits where the open spine will. */
+#closed.opening .box { transform: translateX(calc(var(--w) / 2)) rotateX(9deg); transition-duration: .8s; }
+#closed.opening { opacity: 0; transition: opacity .3s .55s; }
+.rear-face { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); border-radius: 12px 4px 4px 12px; }
+.cover-face h1 { font-size: clamp(1.7rem, 7vw, 2.3rem); text-shadow: 0 2px 0 #00000080; }
+.cover-face .bolt { width: min(150px, 42%); }
+.cover-face .note { font-size: .9rem; color: #f6e7c6; }
+.sticker { font-family: var(--display); font-size: 1.2rem; background: var(--gold); color: #3a2f25; border-radius: 8px; padding: 4px 18px; }
+#closed.back .rear-face .bolt { animation: squirm .3s ease-in-out infinite alternate; }
+@keyframes squirm { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.edge { background: repeating-linear-gradient(var(--dir, 90deg), var(--edge) 0 2px, var(--edge-line) 2px 3px); }
+.edge.right { width: var(--d); height: calc(100% - 8px); top: 4px; left: calc(50% - var(--d) / 2); transform: rotateY(90deg) translateZ(calc(var(--w) / 2 - 4px)); }
+.edge.top, .edge.bottom { --dir: 0deg; width: calc(100% - 8px); height: var(--d); top: calc(50% - var(--d) / 2); }
+.edge.top { transform: rotateX(90deg) translateZ(calc(var(--h) / 2 - 4px)); }
+.edge.bottom { transform: rotateX(-90deg) translateZ(calc(var(--h) / 2 - 4px)); }
+.spine { width: var(--d); height: 100%; left: calc(50% - var(--d) / 2); background: var(--cover-edge); border-radius: 10px;
+  transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
+
+/* ---------- the sand over it ---------- */
+#sand {
+  filter: var(--dusk); position: absolute; inset: -40px -110px; width: calc(100% + 220px); height: calc(100% + 80px); cursor: grab; touch-action: none; z-index: 2;
+  -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent);
+  mask-image: radial-gradient(closest-side, #000 80%, transparent);
+  transition: opacity .7s ease-in, transform .7s ease-in;
+}
+#sand.blown { opacity: 0; transform: translate(40px, 30px) scale(1.1); }
+.grain { position: absolute; z-index: 3; width: 4px; height: 4px; border-radius: 50%; background: var(--sand-deep); pointer-events: none;
+  animation: grain .6s ease-out forwards; }
+@keyframes grain { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+.dig-row { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.dig-row p { margin: 0; padding: 4px 14px; border-radius: 10px; background: #f6efdfcc; color: #3a2f25; }
+
+/* ---------- open book ---------- */
+.open3d { width: 100%; perspective: 2000px; }
+.open3d.arriving #book { animation: arrive .6s cubic-bezier(.2, .8, .3, 1) both; }
+.open3d.arriving .page.left { transform-origin: right center; animation: unfold .7s cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes arrive { from { opacity: 0; transform: rotateX(16deg) scale(.94) translateY(14px); } }
+@keyframes unfold { from { transform: rotateY(75deg); filter: brightness(.6); } }
+#book {
+  position: relative; width: 100%; padding: 16px 22px 24px; border-radius: 12px; transform: rotateX(9deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='turbulence' baseFrequency='.045' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2  0 0 0 0 .13  0 0 0 0 .06  0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23l)'/%3E%3C/svg%3E"), var(--cover); box-shadow: 30px 40px 40px -10px #4a352073, inset 0 0 0 3px var(--cover-edge);
+}
+.spread { position: relative; display: grid; grid-template-columns: 1fr 1fr; perspective: 2200px; }
+.page {
+  --gutter: linear-gradient(90deg, transparent 0 82%, #4a35203d); position: relative; min-width: 0; min-height: 540px;
+  padding: 24px 24px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.page.right { --gutter: linear-gradient(-90deg, transparent 0 82%, #4a35203d); }
+.page.left { border-radius: 6px 2px 2px 6px; box-shadow: -4px 3px 0 var(--edge), -7px 5px 0 var(--edge-line), -10px 7px 0 var(--edge), -13px 9px 0 var(--edge-line), -15px 11px 0 var(--edge); }
+.page.right { border-radius: 2px 6px 6px 2px; box-shadow: 4px 3px 0 var(--edge), 7px 5px 0 var(--edge-line), 10px 7px 0 var(--edge), 13px 9px 0 var(--edge-line), 15px 11px 0 var(--edge); }
+.page::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='220'%3E%3Ccircle cx='25.5' cy='46.8' r='0.9' fill='%23b48f5c'/%3E%3Ccircle cx='21.6' cy='197.3' r='0.7' fill='%239c7a4c'/%3E%3Ccircle cx='24.7' cy='55.7' r='0.7' fill='%23c8a676'/%3E%3Ccircle cx='23.3' cy='48.3' r='1.7' fill='%23c8a676'/%3E%3Ccircle cx='34.0' cy='146.9' r='0.8' fill='%239c7a4c'/%3E%3Ccircle cx='26.5' cy='94.9' r='1.2' fill='%23c8a676'/%3E%3Ccircle cx='22.6' cy='20.3' r='1.0' fill='%23c8a676'/%3E%3Ccircle cx='34.0' cy='121.9' r='1.1' fill='%23b48f5c'/%3E%3Ccircle cx='21.9' cy='65.0' r='1.7' fill='%23b48f5c'/%3E%3Ccircle cx='37.2' cy='216.7' r='1.5' fill='%23b48f5c'/%3E%3Ccircle cx='36.2' cy='199.3' r='0.7' fill='%23b48f5c'/%3E%3Ccircle cx='33.6' cy='180.4' r='1.6' fill='%239c7a4c'/%3E%3Ccircle cx='32.9' cy='32.9' r='1.7' fill='%239c7a4c'/%3E%3Ccircle cx='23.7' cy='108.8' r='0.9' fill='%23c8a676'/%3E%3Ccircle cx='42.9' cy='93.6' r='0.6' fill='%23b48f5c'/%3E%3Ccircle cx='34.9' cy='139.6' r='1.5' fill='%23b48f5c'/%3E%3Ccircle cx='25.0' cy='58.2' r='0.7' fill='%23b48f5c'/%3E%3Ccircle cx='26.0' cy='74.6' r='1.2' fill='%23c8a676'/%3E%3Ccircle cx='28.1' cy='156.1' r='1.7' fill='%23b48f5c'/%3E%3Ccircle cx='28.1' cy='57.6' r='0.7' fill='%23c8a676'/%3E%3Ccircle cx='22.4' cy='45.3' r='1.1' fill='%239c7a4c'/%3E%3Ccircle cx='22.0' cy='39.1' r='1.0' fill='%23b48f5c'/%3E%3Ccircle cx='32.5' cy='4.1' r='1.2' fill='%23b48f5c'/%3E%3Ccircle cx='29.9' cy='113.1' r='0.8' fill='%23c8a676'/%3E%3Ccircle cx='43.1' cy='95.1' r='1.1' fill='%23c8a676'/%3E%3Ccircle cx='40.3' cy='213.5' r='0.9' fill='%23b48f5c'/%3E%3Ccircle cx='38.2' cy='183.1' r='1.4' fill='%239c7a4c'/%3E%3Ccircle cx='29.1' cy='30.7' r='1.8' fill='%23b48f5c'/%3E%3Ccircle cx='30.8' cy='137.6' r='1.6' fill='%23c8a676'/%3E%3Ccircle cx='28.7' cy='35.9' r='0.6' fill='%23c8a676'/%3E%3Ccircle cx='39.2' cy='62.0' r='0.8' fill='%23c8a676'/%3E%3Ccircle cx='20.3' cy='10.0' r='0.7' fill='%23c8a676'/%3E%3Ccircle cx='23.4' cy='211.6' r='1.8' fill='%239c7a4c'/%3E%3Ccircle cx='32.3' cy='71.2' r='0.5' fill='%23c8a676'/%3E%3Ccircle cx='31.1' cy='73.8' r='0.6' fill='%23c8a676'/%3E%3Ccircle cx='35.6' cy='110.6' r='0.8' fill='%239c7a4c'/%3E%3Ccircle cx='30.6' cy='179.7' r='0.7' fill='%239c7a4c'/%3E%3Ccircle cx='26.1' cy='9.2' r='0.5' fill='%23c8a676'/%3E%3Ccircle cx='27.4' cy='210.7' r='1.6' fill='%23b48f5c'/%3E%3Ccircle cx='27.2' cy='144.7' r='1.4' fill='%239c7a4c'/%3E%3Ccircle cx='23.9' cy='216.6' r='0.7' fill='%239c7a4c'/%3E%3Ccircle cx='35.1' cy='136.1' r='0.7' fill='%239c7a4c'/%3E%3Ccircle cx='39.8' cy='161.4' r='1.6' fill='%23b48f5c'/%3E%3Ccircle cx='22.1' cy='200.2' r='1.5' fill='%239c7a4c'/%3E%3Ccircle cx='38.3' cy='181.8' r='1.3' fill='%239c7a4c'/%3E%3Ccircle cx='16.0' cy='150.2' r='1.4' fill='%23b48f5c'/%3E%3Ccircle cx='32.3' cy='140.2' r='1.7' fill='%23c8a676'/%3E%3Ccircle cx='31.3' cy='183.9' r='1.2' fill='%239c7a4c'/%3E%3Ccircle cx='41.0' cy='53.8' r='0.8' fill='%23c8a676'/%3E%3Ccircle cx='31.3' cy='175.5' r='1.5' fill='%239c7a4c'/%3E%3Ccircle cx='33.2' cy='115.7' r='1.5' fill='%23c8a676'/%3E%3Ccircle cx='27.6' cy='55.5' r='0.6' fill='%23c8a676'/%3E%3Ccircle cx='31.4' cy='50.8' r='1.3' fill='%23c8a676'/%3E%3Ccircle cx='45.1' cy='108.7' r='1.0' fill='%23c8a676'/%3E%3Ccircle cx='36.3' cy='10.3' r='1.3' fill='%23b48f5c'/%3E%3Ccircle cx='26.0' cy='17.0' r='0.7' fill='%23c8a676'/%3E%3Ccircle cx='22.0' cy='136.7' r='0.7' fill='%23c8a676'/%3E%3Ccircle cx='18.7' cy='13.3' r='0.8' fill='%239c7a4c'/%3E%3Ccircle cx='35.1' cy='107.7' r='1.4' fill='%23c8a676'/%3E%3Ccircle cx='33.7' cy='102.2' r='1.1' fill='%23b48f5c'/%3E%3Ccircle cx='41.3' cy='68.6' r='0.6' fill='%23c8a676'/%3E%3Ccircle cx='29.5' cy='3.9' r='1.1' fill='%239c7a4c'/%3E%3Ccircle cx='39.6' cy='59.1' r='0.8' fill='%23b48f5c'/%3E%3Ccircle cx='28.0' cy='16.4' r='0.6' fill='%239c7a4c'/%3E%3Ccircle cx='8.0' cy='29.2' r='1.6' fill='%239c7a4c'/%3E%3Ccircle cx='26.7' cy='61.5' r='0.6' fill='%23c8a676'/%3E%3Ccircle cx='32.2' cy='107.0' r='0.5' fill='%23b48f5c'/%3E%3Ccircle cx='49.1' cy='209.0' r='1.4' fill='%23c8a676'/%3E%3Ccircle cx='28.4' cy='75.7' r='0.9' fill='%23c8a676'/%3E%3Ccircle cx='34.7' cy='0.4' r='1.5' fill='%23c8a676'/%3E%3Ccircle cx='45.0' cy='156.9' r='1.7' fill='%23c8a676'/%3E%3Ccircle cx='44.1' cy='55.7' r='0.6' fill='%23c8a676'/%3E%3Ccircle cx='42.0' cy='79.4' r='1.1' fill='%23c8a676'/%3E%3Ccircle cx='29.9' cy='187.9' r='0.9' fill='%23b48f5c'/%3E%3Ccircle cx='33.7' cy='205.8' r='0.8' fill='%23c8a676'/%3E%3Ccircle cx='23.6' cy='96.0' r='0.9' fill='%23c8a676'/%3E%3Ccircle cx='32.1' cy='6.4' r='1.5' fill='%23c8a676'/%3E%3Ccircle cx='20.7' cy='201.0' r='1.7' fill='%239c7a4c'/%3E%3Ccircle cx='31.1' cy='205.4' r='1.0' fill='%239c7a4c'/%3E%3Ccircle cx='33.5' cy='165.6' r='1.3' fill='%23c8a676'/%3E%3Ccircle cx='10.2' cy='121.0' r='0.7' fill='%23c8a676'/%3E%3Ccircle cx='31.8' cy='75.6' r='0.9' fill='%239c7a4c'/%3E%3Ccircle cx='29.1' cy='89.4' r='0.8' fill='%23c8a676'/%3E%3Ccircle cx='16.9' cy='122.6' r='1.0' fill='%23b48f5c'/%3E%3Ccircle cx='27.8' cy='110.1' r='1.6' fill='%239c7a4c'/%3E%3Ccircle cx='27.2' cy='48.4' r='1.7' fill='%23c8a676'/%3E%3Ccircle cx='19.8' cy='53.7' r='0.7' fill='%239c7a4c'/%3E%3Ccircle cx='35.0' cy='20.0' r='0.8' fill='%23c8a676'/%3E%3Ccircle cx='32.2' cy='4.4' r='1.6' fill='%23c8a676'/%3E%3Ccircle cx='24.4' cy='91.1' r='1.2' fill='%23c8a676'/%3E%3C/svg%3E") repeat-y; opacity: .8; pointer-events: none; }
+.page.left::after { right: 0; }
+.page.right::after { left: 0; transform: scaleX(-1); }
+.page.p0 { background: var(--gutter), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Crect width='100%' height='100%' fill='%23c9b893'/%3E%3Crect x='-18.5' y='1.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='161.5' y='1.5' width='35' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='19.5' y='1.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='1.5' width='57' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='114.5' y='1.5' width='34' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='151.5' y='1.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-28.5' y='1.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-14.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='165.5' y='27.5' width='32' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='20.5' y='27.5' width='44' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='67.5' y='27.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='108.5' y='27.5' width='48' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='159.5' y='27.5' width='32' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-20.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-38.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='141.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='2.5' y='53.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='53.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='106.5' y='53.5' width='43' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='152.5' y='53.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-27.5' y='53.5' width='38' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-35.5' y='79.5' width='35' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='144.5' y='79.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='2.5' y='79.5' width='35' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='40.5' y='79.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='77.5' y='79.5' width='40' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='120.5' y='79.5' width='57' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='180.5' y='79.5' width='36' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='0.5' y='79.5' width='36' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-26.5' y='105.5' width='51' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='153.5' y='105.5' width='51' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='27.5' y='105.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='64.5' y='105.5' width='53' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='120.5' y='105.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='172.5' y='105.5' width='50' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='-7.5' y='105.5' width='50' height='23' rx='3' fill='%23eadab6'/%3E%3Ccircle cx='122.5' cy='55.6' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='166.2' cy='47.0' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='125.8' cy='31.7' r='1.2' fill='%23c9b48a'/%3E%3Ccircle cx='89.1' cy='44.7' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='176.4' cy='15.3' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='27.4' cy='63.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='14.0' cy='72.5' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='61.2' cy='45.5' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='12.4' cy='12.2' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='119.5' cy='7.9' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='104.0' cy='88.6' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='69.4' cy='86.9' r='0.6' fill='%23a68c62'/%3E%3Ccircle cx='64.0' cy='79.4' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='138.3' cy='16.8' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='165.0' cy='64.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='98.9' cy='114.8' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='50.1' cy='54.0' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='172.4' cy='19.6' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='118.5' cy='1.6' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='47.3' cy='0.5' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='109.8' cy='41.4' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='171.0' cy='85.1' r='1.3' fill='%23a68c62'/%3E%3Ccircle cx='161.9' cy='101.4' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='70.6' cy='51.9' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='72.1' cy='24.8' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='29.2' cy='44.2' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='102.0' cy='69.8' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='4.6' cy='113.7' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='114.2' cy='124.2' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='22.1' cy='110.4' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='86.5' cy='40.5' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='61.7' cy='34.4' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='92.9' cy='26.7' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='26.4' cy='70.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='53.7' cy='83.6' r='0.7' fill='%23a68c62'/%3E%3Ccircle cx='93.3' cy='118.1' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='95.9' cy='101.3' r='0.9' fill='%23b9a47c'/%3E%3Ccircle cx='110.4' cy='102.5' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='145.1' cy='106.4' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='36.0' cy='64.1' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='142.2' cy='61.4' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='172.2' cy='58.1' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='171.9' cy='47.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='84.6' cy='43.9' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='151.3' cy='62.3' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='15.3' cy='85.9' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='135.0' cy='62.1' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='59.9' cy='104.1' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='83.4' cy='96.6' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='30.6' cy='16.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='145.2' cy='19.0' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='118.3' cy='45.6' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='3.9' cy='103.9' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='94.8' cy='121.4' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='148.7' cy='27.4' r='0.9' fill='%23a68c62'/%3E%3Ccircle cx='90.2' cy='99.3' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='75.4' cy='17.0' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='161.6' cy='86.1' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='75.7' cy='119.3' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='27.3' cy='66.4' r='1.5' fill='%23b9a47c'/%3E%3Ccircle cx='109.5' cy='100.9' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='85.2' cy='94.3' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='122.8' cy='69.0' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='159.0' cy='7.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='139.0' cy='66.0' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='79.8' cy='79.6' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='35.9' cy='36.0' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='91.4' cy='32.2' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='166.1' cy='116.1' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='24.7' cy='15.8' r='1.0' fill='%23b9a47c'/%3E%3C/svg%3E") 0 0px / 180px auto; background-color: var(--page-tint); background-blend-mode: multiply; }
+.page.p1 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%235c4630' stroke-width='3' stroke-linejoin='round' width='70' height='100'%3E%3Cpath d='M6 96V36a29 29 0 0 1 58 0v60z' fill='%237fc4d6'/%3E%3Cpath d='M6 70h58' stroke='%235c4630'/%3E%3Cpath d='M6 70h58v26H6z' fill='%232f8fa8'/%3E%3Cpath d='M35 8v88M6 52h58' stroke-width='4'/%3E%3C/svg%3E") right 22px top 26px / 52px auto no-repeat, var(--gutter), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Crect width='100%' height='100%' fill='%23c9b893'/%3E%3Crect x='-18.5' y='1.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='161.5' y='1.5' width='35' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='19.5' y='1.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='1.5' width='57' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='114.5' y='1.5' width='34' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='151.5' y='1.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-28.5' y='1.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-14.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='165.5' y='27.5' width='32' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='20.5' y='27.5' width='44' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='67.5' y='27.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='108.5' y='27.5' width='48' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='159.5' y='27.5' width='32' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-20.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-38.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='141.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='2.5' y='53.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='53.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='106.5' y='53.5' width='43' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='152.5' y='53.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-27.5' y='53.5' width='38' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-35.5' y='79.5' width='35' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='144.5' y='79.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='2.5' y='79.5' width='35' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='40.5' y='79.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='77.5' y='79.5' width='40' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='120.5' y='79.5' width='57' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='180.5' y='79.5' width='36' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='0.5' y='79.5' width='36' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-26.5' y='105.5' width='51' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='153.5' y='105.5' width='51' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='27.5' y='105.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='64.5' y='105.5' width='53' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='120.5' y='105.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='172.5' y='105.5' width='50' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='-7.5' y='105.5' width='50' height='23' rx='3' fill='%23eadab6'/%3E%3Ccircle cx='122.5' cy='55.6' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='166.2' cy='47.0' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='125.8' cy='31.7' r='1.2' fill='%23c9b48a'/%3E%3Ccircle cx='89.1' cy='44.7' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='176.4' cy='15.3' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='27.4' cy='63.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='14.0' cy='72.5' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='61.2' cy='45.5' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='12.4' cy='12.2' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='119.5' cy='7.9' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='104.0' cy='88.6' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='69.4' cy='86.9' r='0.6' fill='%23a68c62'/%3E%3Ccircle cx='64.0' cy='79.4' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='138.3' cy='16.8' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='165.0' cy='64.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='98.9' cy='114.8' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='50.1' cy='54.0' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='172.4' cy='19.6' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='118.5' cy='1.6' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='47.3' cy='0.5' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='109.8' cy='41.4' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='171.0' cy='85.1' r='1.3' fill='%23a68c62'/%3E%3Ccircle cx='161.9' cy='101.4' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='70.6' cy='51.9' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='72.1' cy='24.8' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='29.2' cy='44.2' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='102.0' cy='69.8' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='4.6' cy='113.7' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='114.2' cy='124.2' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='22.1' cy='110.4' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='86.5' cy='40.5' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='61.7' cy='34.4' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='92.9' cy='26.7' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='26.4' cy='70.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='53.7' cy='83.6' r='0.7' fill='%23a68c62'/%3E%3Ccircle cx='93.3' cy='118.1' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='95.9' cy='101.3' r='0.9' fill='%23b9a47c'/%3E%3Ccircle cx='110.4' cy='102.5' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='145.1' cy='106.4' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='36.0' cy='64.1' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='142.2' cy='61.4' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='172.2' cy='58.1' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='171.9' cy='47.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='84.6' cy='43.9' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='151.3' cy='62.3' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='15.3' cy='85.9' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='135.0' cy='62.1' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='59.9' cy='104.1' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='83.4' cy='96.6' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='30.6' cy='16.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='145.2' cy='19.0' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='118.3' cy='45.6' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='3.9' cy='103.9' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='94.8' cy='121.4' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='148.7' cy='27.4' r='0.9' fill='%23a68c62'/%3E%3Ccircle cx='90.2' cy='99.3' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='75.4' cy='17.0' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='161.6' cy='86.1' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='75.7' cy='119.3' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='27.3' cy='66.4' r='1.5' fill='%23b9a47c'/%3E%3Ccircle cx='109.5' cy='100.9' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='85.2' cy='94.3' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='122.8' cy='69.0' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='159.0' cy='7.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='139.0' cy='66.0' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='79.8' cy='79.6' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='35.9' cy='36.0' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='91.4' cy='32.2' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='166.1' cy='116.1' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='24.7' cy='15.8' r='1.0' fill='%23b9a47c'/%3E%3C/svg%3E") 0 13px / 180px auto; background-color: var(--page-tint); background-blend-mode: multiply; }
+.page.p2 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%235c4630' stroke-width='3' stroke-linejoin='round' width='64' height='104'%3E%3Cpath d='M4 4h56v86l-28-14-28 14z' fill='%23c8553d'/%3E%3Cpath d='M36 22L24 50h12l-6 24 16-32H34l6-20z' fill='%23ffc93c'/%3E%3Cpath d='M0 4h64' stroke-width='5'/%3E%3C/svg%3E") left 22px top 0 / 46px auto no-repeat, var(--gutter), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Crect width='100%' height='100%' fill='%23c9b893'/%3E%3Crect x='-18.5' y='1.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='161.5' y='1.5' width='35' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='19.5' y='1.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='1.5' width='57' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='114.5' y='1.5' width='34' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='151.5' y='1.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-28.5' y='1.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-14.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='165.5' y='27.5' width='32' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='20.5' y='27.5' width='44' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='67.5' y='27.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='108.5' y='27.5' width='48' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='159.5' y='27.5' width='32' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-20.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-38.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='141.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='2.5' y='53.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='53.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='106.5' y='53.5' width='43' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='152.5' y='53.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-27.5' y='53.5' width='38' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-35.5' y='79.5' width='35' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='144.5' y='79.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='2.5' y='79.5' width='35' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='40.5' y='79.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='77.5' y='79.5' width='40' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='120.5' y='79.5' width='57' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='180.5' y='79.5' width='36' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='0.5' y='79.5' width='36' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-26.5' y='105.5' width='51' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='153.5' y='105.5' width='51' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='27.5' y='105.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='64.5' y='105.5' width='53' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='120.5' y='105.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='172.5' y='105.5' width='50' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='-7.5' y='105.5' width='50' height='23' rx='3' fill='%23eadab6'/%3E%3Ccircle cx='122.5' cy='55.6' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='166.2' cy='47.0' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='125.8' cy='31.7' r='1.2' fill='%23c9b48a'/%3E%3Ccircle cx='89.1' cy='44.7' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='176.4' cy='15.3' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='27.4' cy='63.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='14.0' cy='72.5' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='61.2' cy='45.5' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='12.4' cy='12.2' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='119.5' cy='7.9' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='104.0' cy='88.6' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='69.4' cy='86.9' r='0.6' fill='%23a68c62'/%3E%3Ccircle cx='64.0' cy='79.4' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='138.3' cy='16.8' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='165.0' cy='64.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='98.9' cy='114.8' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='50.1' cy='54.0' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='172.4' cy='19.6' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='118.5' cy='1.6' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='47.3' cy='0.5' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='109.8' cy='41.4' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='171.0' cy='85.1' r='1.3' fill='%23a68c62'/%3E%3Ccircle cx='161.9' cy='101.4' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='70.6' cy='51.9' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='72.1' cy='24.8' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='29.2' cy='44.2' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='102.0' cy='69.8' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='4.6' cy='113.7' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='114.2' cy='124.2' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='22.1' cy='110.4' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='86.5' cy='40.5' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='61.7' cy='34.4' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='92.9' cy='26.7' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='26.4' cy='70.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='53.7' cy='83.6' r='0.7' fill='%23a68c62'/%3E%3Ccircle cx='93.3' cy='118.1' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='95.9' cy='101.3' r='0.9' fill='%23b9a47c'/%3E%3Ccircle cx='110.4' cy='102.5' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='145.1' cy='106.4' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='36.0' cy='64.1' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='142.2' cy='61.4' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='172.2' cy='58.1' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='171.9' cy='47.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='84.6' cy='43.9' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='151.3' cy='62.3' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='15.3' cy='85.9' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='135.0' cy='62.1' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='59.9' cy='104.1' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='83.4' cy='96.6' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='30.6' cy='16.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='145.2' cy='19.0' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='118.3' cy='45.6' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='3.9' cy='103.9' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='94.8' cy='121.4' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='148.7' cy='27.4' r='0.9' fill='%23a68c62'/%3E%3Ccircle cx='90.2' cy='99.3' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='75.4' cy='17.0' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='161.6' cy='86.1' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='75.7' cy='119.3' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='27.3' cy='66.4' r='1.5' fill='%23b9a47c'/%3E%3Ccircle cx='109.5' cy='100.9' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='85.2' cy='94.3' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='122.8' cy='69.0' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='159.0' cy='7.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='139.0' cy='66.0' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='79.8' cy='79.6' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='35.9' cy='36.0' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='91.4' cy='32.2' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='166.1' cy='116.1' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='24.7' cy='15.8' r='1.0' fill='%23b9a47c'/%3E%3C/svg%3E") 0 26px / 180px auto; background-color: var(--page-tint); background-blend-mode: multiply; }
+.page.p3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%235c4630' stroke-width='3' stroke-linejoin='round' width='46' height='100'%3E%3Cpath d='M23 40c-14-10-6-24 0-34 6 10 14 24 0 34z' fill='%23ffb03b'/%3E%3Cpath d='M23 36c-6-5-2-12 0-17 2 5 6 12 0 17z' fill='%23ffe27a' stroke='none'/%3E%3Cpath d='M12 42h22l-6 18h-10z' fill='%238a6a45'/%3E%3Cpath d='M23 60v36' stroke-width='6'/%3E%3C/svg%3E") right 18px bottom 18px / 34px auto no-repeat, var(--gutter), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Crect width='100%' height='100%' fill='%23c9b893'/%3E%3Crect x='-18.5' y='1.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='161.5' y='1.5' width='35' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='19.5' y='1.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='1.5' width='57' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='114.5' y='1.5' width='34' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='151.5' y='1.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-28.5' y='1.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-14.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='165.5' y='27.5' width='32' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='20.5' y='27.5' width='44' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='67.5' y='27.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='108.5' y='27.5' width='48' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='159.5' y='27.5' width='32' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-20.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-38.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='141.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='2.5' y='53.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='53.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='106.5' y='53.5' width='43' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='152.5' y='53.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-27.5' y='53.5' width='38' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-35.5' y='79.5' width='35' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='144.5' y='79.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='2.5' y='79.5' width='35' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='40.5' y='79.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='77.5' y='79.5' width='40' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='120.5' y='79.5' width='57' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='180.5' y='79.5' width='36' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='0.5' y='79.5' width='36' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-26.5' y='105.5' width='51' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='153.5' y='105.5' width='51' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='27.5' y='105.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='64.5' y='105.5' width='53' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='120.5' y='105.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='172.5' y='105.5' width='50' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='-7.5' y='105.5' width='50' height='23' rx='3' fill='%23eadab6'/%3E%3Ccircle cx='122.5' cy='55.6' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='166.2' cy='47.0' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='125.8' cy='31.7' r='1.2' fill='%23c9b48a'/%3E%3Ccircle cx='89.1' cy='44.7' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='176.4' cy='15.3' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='27.4' cy='63.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='14.0' cy='72.5' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='61.2' cy='45.5' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='12.4' cy='12.2' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='119.5' cy='7.9' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='104.0' cy='88.6' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='69.4' cy='86.9' r='0.6' fill='%23a68c62'/%3E%3Ccircle cx='64.0' cy='79.4' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='138.3' cy='16.8' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='165.0' cy='64.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='98.9' cy='114.8' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='50.1' cy='54.0' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='172.4' cy='19.6' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='118.5' cy='1.6' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='47.3' cy='0.5' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='109.8' cy='41.4' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='171.0' cy='85.1' r='1.3' fill='%23a68c62'/%3E%3Ccircle cx='161.9' cy='101.4' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='70.6' cy='51.9' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='72.1' cy='24.8' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='29.2' cy='44.2' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='102.0' cy='69.8' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='4.6' cy='113.7' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='114.2' cy='124.2' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='22.1' cy='110.4' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='86.5' cy='40.5' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='61.7' cy='34.4' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='92.9' cy='26.7' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='26.4' cy='70.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='53.7' cy='83.6' r='0.7' fill='%23a68c62'/%3E%3Ccircle cx='93.3' cy='118.1' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='95.9' cy='101.3' r='0.9' fill='%23b9a47c'/%3E%3Ccircle cx='110.4' cy='102.5' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='145.1' cy='106.4' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='36.0' cy='64.1' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='142.2' cy='61.4' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='172.2' cy='58.1' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='171.9' cy='47.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='84.6' cy='43.9' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='151.3' cy='62.3' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='15.3' cy='85.9' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='135.0' cy='62.1' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='59.9' cy='104.1' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='83.4' cy='96.6' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='30.6' cy='16.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='145.2' cy='19.0' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='118.3' cy='45.6' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='3.9' cy='103.9' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='94.8' cy='121.4' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='148.7' cy='27.4' r='0.9' fill='%23a68c62'/%3E%3Ccircle cx='90.2' cy='99.3' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='75.4' cy='17.0' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='161.6' cy='86.1' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='75.7' cy='119.3' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='27.3' cy='66.4' r='1.5' fill='%23b9a47c'/%3E%3Ccircle cx='109.5' cy='100.9' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='85.2' cy='94.3' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='122.8' cy='69.0' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='159.0' cy='7.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='139.0' cy='66.0' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='79.8' cy='79.6' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='35.9' cy='36.0' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='91.4' cy='32.2' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='166.1' cy='116.1' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='24.7' cy='15.8' r='1.0' fill='%23b9a47c'/%3E%3C/svg%3E") 0 39px / 180px auto; background-color: var(--page-tint); background-blend-mode: multiply; }
+.page.p4 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%235c4630' stroke-width='3' stroke-linejoin='round' width='90' height='70'%3E%3Cpath d='M4 66V30a41 26 0 0 1 82 0v36' fill='%233c3127'/%3E%3Cpath d='M18 66V16M32 66V8M46 66V5M60 66V8M74 66V16M6 36h80M6 52h80' stroke='%23a9906a' stroke-width='4'/%3E%3C/svg%3E") left 50% bottom 6px / 80px auto no-repeat, var(--gutter), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Crect width='100%' height='100%' fill='%23c9b893'/%3E%3Crect x='-18.5' y='1.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='161.5' y='1.5' width='35' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='19.5' y='1.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='1.5' width='57' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='114.5' y='1.5' width='34' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='151.5' y='1.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-28.5' y='1.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-14.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='165.5' y='27.5' width='32' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='20.5' y='27.5' width='44' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='67.5' y='27.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='108.5' y='27.5' width='48' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='159.5' y='27.5' width='32' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-20.5' y='27.5' width='32' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-38.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='141.5' y='53.5' width='38' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='2.5' y='53.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='54.5' y='53.5' width='49' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='106.5' y='53.5' width='43' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='152.5' y='53.5' width='38' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='-27.5' y='53.5' width='38' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-35.5' y='79.5' width='35' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='144.5' y='79.5' width='35' height='23' rx='3' fill='%23eadab6'/%3E%3Crect x='2.5' y='79.5' width='35' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='40.5' y='79.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='77.5' y='79.5' width='40' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='120.5' y='79.5' width='57' height='23' rx='3' fill='%23e2d4b8'/%3E%3Crect x='180.5' y='79.5' width='36' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='0.5' y='79.5' width='36' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='-26.5' y='105.5' width='51' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='153.5' y='105.5' width='51' height='23' rx='3' fill='%23ddcfb0'/%3E%3Crect x='27.5' y='105.5' width='34' height='23' rx='3' fill='%23f3ecdc'/%3E%3Crect x='64.5' y='105.5' width='53' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='120.5' y='105.5' width='49' height='23' rx='3' fill='%23efe6d2'/%3E%3Crect x='172.5' y='105.5' width='50' height='23' rx='3' fill='%23e7dcc3'/%3E%3Crect x='-7.5' y='105.5' width='50' height='23' rx='3' fill='%23eadab6'/%3E%3Ccircle cx='122.5' cy='55.6' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='166.2' cy='47.0' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='125.8' cy='31.7' r='1.2' fill='%23c9b48a'/%3E%3Ccircle cx='89.1' cy='44.7' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='176.4' cy='15.3' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='27.4' cy='63.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='14.0' cy='72.5' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='61.2' cy='45.5' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='12.4' cy='12.2' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='119.5' cy='7.9' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='104.0' cy='88.6' r='1.0' fill='%23c9b48a'/%3E%3Ccircle cx='69.4' cy='86.9' r='0.6' fill='%23a68c62'/%3E%3Ccircle cx='64.0' cy='79.4' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='138.3' cy='16.8' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='165.0' cy='64.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='98.9' cy='114.8' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='50.1' cy='54.0' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='172.4' cy='19.6' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='118.5' cy='1.6' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='47.3' cy='0.5' r='1.0' fill='%23a68c62'/%3E%3Ccircle cx='109.8' cy='41.4' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='171.0' cy='85.1' r='1.3' fill='%23a68c62'/%3E%3Ccircle cx='161.9' cy='101.4' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='70.6' cy='51.9' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='72.1' cy='24.8' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='29.2' cy='44.2' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='102.0' cy='69.8' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='4.6' cy='113.7' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='114.2' cy='124.2' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='22.1' cy='110.4' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='86.5' cy='40.5' r='0.7' fill='%23c9b48a'/%3E%3Ccircle cx='61.7' cy='34.4' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='92.9' cy='26.7' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='26.4' cy='70.6' r='0.6' fill='%23c9b48a'/%3E%3Ccircle cx='53.7' cy='83.6' r='0.7' fill='%23a68c62'/%3E%3Ccircle cx='93.3' cy='118.1' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='95.9' cy='101.3' r='0.9' fill='%23b9a47c'/%3E%3Ccircle cx='110.4' cy='102.5' r='1.4' fill='%23b9a47c'/%3E%3Ccircle cx='145.1' cy='106.4' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='36.0' cy='64.1' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='142.2' cy='61.4' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='172.2' cy='58.1' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='171.9' cy='47.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='84.6' cy='43.9' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='151.3' cy='62.3' r='1.3' fill='%23c9b48a'/%3E%3Ccircle cx='15.3' cy='85.9' r='1.5' fill='%23c9b48a'/%3E%3Ccircle cx='135.0' cy='62.1' r='0.8' fill='%23c9b48a'/%3E%3Ccircle cx='59.9' cy='104.1' r='1.6' fill='%23a68c62'/%3E%3Ccircle cx='83.4' cy='96.6' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='30.6' cy='16.5' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='145.2' cy='19.0' r='1.4' fill='%23a68c62'/%3E%3Ccircle cx='118.3' cy='45.6' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='3.9' cy='103.9' r='1.3' fill='%23b9a47c'/%3E%3Ccircle cx='94.8' cy='121.4' r='1.0' fill='%23b9a47c'/%3E%3Ccircle cx='148.7' cy='27.4' r='0.9' fill='%23a68c62'/%3E%3Ccircle cx='90.2' cy='99.3' r='0.9' fill='%23c9b48a'/%3E%3Ccircle cx='75.4' cy='17.0' r='1.5' fill='%23a68c62'/%3E%3Ccircle cx='161.6' cy='86.1' r='1.4' fill='%23c9b48a'/%3E%3Ccircle cx='75.7' cy='119.3' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='27.3' cy='66.4' r='1.5' fill='%23b9a47c'/%3E%3Ccircle cx='109.5' cy='100.9' r='0.7' fill='%23b9a47c'/%3E%3Ccircle cx='85.2' cy='94.3' r='1.2' fill='%23a68c62'/%3E%3Ccircle cx='122.8' cy='69.0' r='1.1' fill='%23b9a47c'/%3E%3Ccircle cx='159.0' cy='7.4' r='0.8' fill='%23b9a47c'/%3E%3Ccircle cx='139.0' cy='66.0' r='1.2' fill='%23b9a47c'/%3E%3Ccircle cx='79.8' cy='79.6' r='1.1' fill='%23c9b48a'/%3E%3Ccircle cx='35.9' cy='36.0' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='91.4' cy='32.2' r='1.1' fill='%23a68c62'/%3E%3Ccircle cx='166.1' cy='116.1' r='0.8' fill='%23a68c62'/%3E%3Ccircle cx='24.7' cy='15.8' r='1.0' fill='%23b9a47c'/%3E%3C/svg%3E") 0 52px / 180px auto; background-color: var(--page-tint); background-blend-mode: multiply; }
+
+/* ---------- page turn ---------- */
+.leaf { position: absolute; z-index: 3; pointer-events: none; }
+.leaf.under { z-index: 1; }
+.leaf.cast { z-index: 2; opacity: 0; background: linear-gradient(90deg, transparent, #2a1c0e66 92%); }
+.leaf .page, .leaf.under > .page { position: absolute; top: 0; height: 100%; min-height: 0; margin: 0; box-shadow: none; }
+.leaf.under > .page { left: 0; width: 100%; }
+.leaf * { animation: none !important; }
+.leaf.curl, .leaf.curl .strip { transform-style: preserve-3d; }
+.strip { position: absolute; top: 0; height: 100%; }
+.face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
+.face.flip-side { transform: rotateY(180deg); }
+.shade { position: absolute; inset: 0; background: #2a1c0e; opacity: 0; }
+.leaf.lift { transform-origin: top center; animation: lift .7s ease-in forwards; }
+.leaf.lift > .page { position: absolute; inset: 0; width: 100%; }
+.leaf.fold { transform-origin: left center; transform-style: preserve-3d; animation: fold .7s cubic-bezier(.5, 0, .4, 1) forwards; }
+.leaf.fold > * { position: absolute; inset: 0; backface-visibility: hidden; }
+.leaf.fold > .cover-face { transform: rotateY(180deg); }
+.spread:has(.leaf) > .page { pointer-events: none; }
+@keyframes lift { to { transform: rotateX(100deg); opacity: .1; } }
+@keyframes fold { to { transform: rotateY(-180deg); } }
+
+/* ---------- inside the pages ---------- */
+.folio { margin-top: auto; font-family: var(--display); font-size: 1.2rem; padding: 0 12px; border-radius: 8px; background: var(--plaster); font-variant-numeric: tabular-nums; }
+.bubble {
+  position: relative; width: 100%; min-height: 6.4em; display: grid; place-items: center; text-align: center;
+  padding: 12px 18px; border: 2px solid #8a6a45; border-radius: 6px; background: var(--plaster); font-size: 1.06rem;
+  box-shadow: 0 4px 0 #8a6a4566;
+}
+.bubble::after {
+  content: ''; position: absolute; left: calc(50% - 9px); bottom: -11px; width: 16px; height: 16px;
+  background: var(--plaster); border: solid #8a6a45; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.aside { margin: 0; max-width: 34ch; padding: 8px 14px; background: var(--plaster); border: 2px dashed #8a6a45; border-radius: 8px; font-size: .92rem; text-align: center; }
+.aside:empty { display: none; }
+/* ---------- Bolt ---------- */
+.bolt { width: min(180px, 100%); height: auto; overflow: visible; }
+.bolt .all { animation: bob 3s ease-in-out infinite; }
+.bolt .antenna { transform-origin: 100px 40px; animation: wiggle 2.2s ease-in-out infinite; }
+.bolt .eye { transform-origin: 100px 76px; animation: blink 4.5s infinite; }
+.bolt .arm-l { transform-origin: 48px 138px; transition: transform .3s; }
+.bolt .arm-r { transform-origin: 152px 138px; transition: transform .3s; }
+.bolt.win .all { animation: dance .6s ease-in-out infinite; }
+.bolt.win .arm-l { transform: rotate(125deg); }
+.bolt.win .arm-r { transform: rotate(-125deg); }
+.bolt.draw .arm-l { transform: rotate(60deg); }
+.bolt.draw .arm-r { transform: rotate(-60deg); }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+@keyframes wiggle { 25% { transform: rotate(9deg); } 75% { transform: rotate(-9deg); } }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes dance { 0%, 100% { transform: translate(-9px, 0); } 25%, 75% { transform: translate(0, -14px); } 50% { transform: translate(9px, 0); } }
+.man { width: min(170px, 100%); height: auto; }
+.man.freed { animation: appear .9s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes appear { from { transform: scale(0) rotate(-200deg); } }
+
+/* ---------- board: chalk on plaster ---------- */
+.right h2 { font-size: 2rem; text-align: center; padding: 0 12px; border-radius: 8px; background: var(--plaster); }
+.board {
+  position: relative; width: min(330px, 100%); aspect-ratio: 1; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  background: var(--plaster); border: 3px solid #8a6a45; border-radius: 10px; box-shadow: inset 0 0 18px #8a6a4540;
+}
+.board > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.grid-lines path { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; opacity: .75; }
+.cell { display: grid; place-items: center; border: 0; background: none; padding: 8px; min-width: 0; min-height: 0; }
+.cell svg { width: 78%; height: 78%; fill: none; stroke-width: 13; stroke-linecap: round; }
+.cell .x { stroke: var(--coral); }
+.cell .o { stroke: var(--teal); }
+.cell.new svg * { stroke-dasharray: 300; animation: draw .8s .35s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+button.cell { border-radius: 10px; }
+.strike line { stroke: var(--ink); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 420; animation: strike .6s .9s ease-out both; }
+@keyframes strike { from { stroke-dashoffset: 420; } to { stroke-dashoffset: 0; } }
+.board.glow { animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: 0 0 6px 2px var(--sun); } to { box-shadow: 0 0 30px 12px var(--sun); } }
+.hint { margin: 0; max-width: 32ch; text-align: center; padding: 4px 12px; background: var(--plaster); border-radius: 8px; }
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.title-page { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; text-align: center; }
+.title-page h2 { font-size: 2.2rem; padding: 0 14px; border-radius: 8px; background: var(--plaster); }
+.story { margin: 0; max-width: 30ch; padding: 16px 18px; background: var(--plaster); border: 2px solid #8a6a45; border-radius: 6px; font-size: 1.15rem; }
+
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.credit { margin: 6px 0 0; max-width: 60ch; padding: 6px 14px; border-radius: 10px; background: #f6efdfcc; color: #3a2f25; font-size: .9rem; text-align: center; }
+
+.confetti { position: fixed; top: -20px; width: 10px; height: 16px; pointer-events: none; animation: fall 2.4s ease-in forwards; z-index: 9; }
+@keyframes fall { to { transform: translateY(105vh) rotate(720deg); } }
+
+@media (max-width: 700px) {
+  #book { padding: 12px 16px 18px; transform: none; }
+  #closed.opening .box { transform: rotateX(9deg); }
+  .spread { grid-template-columns: 1fr; }
+  .page { min-height: 0; padding: 18px 14px 14px; }
+  .page.left { border-radius: 6px 6px 0 0; box-shadow: -4px 3px 0 var(--edge), -7px 5px 0 var(--edge-line), -10px 7px 0 var(--edge); }
+  .page.right { border-radius: 0 0 6px 6px; box-shadow: 4px 3px 0 var(--edge), 7px 5px 0 var(--edge-line), 10px 7px 0 var(--edge); }
+  .page::after { display: none; }
+  .page.left .bolt, .page.left .man { width: 130px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .leaf, .confetti, .grain { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="shore" id="shore" aria-hidden="true"></div>
+<div class="film" id="film" role="button" tabindex="0" aria-label="Begin: go to the beach where Bolt's book is buried">
+  <video id="film-video" src="assets/intro.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video>
+  <div class="film-words"><h1>Bolt's Storybook</h1><p>Tap anywhere to begin</p></div>
+  <button class="btn film-sound" id="film-sound" type="button">Sound on</button>
+</div>
+<main>
+  <div class="scene" id="scene">
+    <div id="closed" hidden>
+      <div class="box">
+        <div class="shadow"></div>
+        <div class="edge right"></div><div class="edge top"></div><div class="edge bottom"></div><div class="spine"></div>
+        <button class="cover-face front" id="open-book" type="button">
+          <h1>Bolt's Book of Noughts &amp; Crosses</h1>
+          <span id="cover-bolt"></span>
+          <span class="note">Contains one extremely boastful robot</span>
+          <span class="sticker">Open the book</span>
+        </button>
+        <button class="cover-face rear-face" id="back-cover" type="button" aria-label="Turn the book over and open it">
+          <span class="sticker" id="shy"></span>
+          <span id="rear-bolt"></span>
+        </button>
+      </div>
+    </div>
+    <canvas id="sand" width="460" height="560" aria-label="Sand covering a buried book. Click to dig." hidden></canvas>
+  </div>
+  <div class="dig-row" id="dig-row" hidden>
+    <p id="dig-note">Something is buried here. Click the sand to dig it out.</p>
+    <button class="btn sun" type="button" id="dig">Dig</button>
+  </div>
+
+  <div class="open3d" id="open3d" hidden>
+    <div id="book">
+      <div class="spread" id="spread">
+        <section class="page left p0" id="left-page">
+          <div class="bubble" id="speech" aria-live="polite"></div>
+          <span id="page-bolt"></span>
+          <p class="aside" id="aside"></p>
+          <div class="folio" id="folio-left"></div>
+        </section>
+        <section class="page right p0" id="right-page"></section>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls" id="controls" hidden>
+    <button class="btn" type="button" id="back">Back a page</button>
+    <button class="btn sun" type="button" id="again">Play again</button>
+    <button class="btn" type="button" id="close">Close the book</button>
+  </div>
+
+  <p class="credit">Inspired by <a href="https://blackwells.co.uk/bookshop/product/Tic-Tac-Tome-by-Willy-Yonkers-author/9781594746871"><cite>Tic Tac Tome</cite></a>
+    by Willy Yonkers (Quirk Books, 2014), a real paper book that plays noughts and crosses.
+    <a href="https://boingboing.net/2014/06/12/a-book-that-plays-tic-tac-toe.html">See photos of it</a>.</p>
+</main>
+
+<script>
+/* BOOK:START */
+const { EMPTY_BOARD, winningLine, winner, place, bestMove, boltReply, SECRETS, pickSecret, buildBook } = (() => {
+// The engine behind Bolt's book. No browser code here: tests import this file,
+// and build.mjs copies it into the storybook page.
+// A board is a 9-character string of 'X', 'O' and '.'. Reader is X, Bolt is O.
+
+const EMPTY_BOARD = '.........';
+
+const LINES = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6],
+];
+
+// Tie-break between equally good moves: centre, then corners, then edges.
+const PREFERENCE = [4, 0, 2, 6, 8, 1, 3, 5, 7];
+
+function winningLine(board) {
+  return LINES.find(([a, b, c]) => board[a] !== '.' && board[a] === board[b] && board[b] === board[c]) ?? null;
+}
+
+function winner(board) {
+  const line = winningLine(board);
+  if (line) return board[line[0]];
+  return board.includes('.') ? null : 'draw';
+}
+
+function place(board, cell, mark) {
+  if (board[cell] !== '.') throw new Error(`square ${cell} is not empty in ${board}`);
+  return board.slice(0, cell) + mark + board.slice(cell + 1);
+}
+
+const other = (mark) => (mark === 'X' ? 'O' : 'X');
+const memo = new Map();
+
+// Value of a position for the player about to move. A quicker win scores higher
+// (more squares still empty), and a slower loss scores less badly.
+function score(board, mark) {
+  const key = board + mark;
+  if (memo.has(key)) return memo.get(key);
+  const result = winner(board);
+  let value;
+  if (result === 'draw') value = 0;
+  else if (result) value = -(1 + [...board].filter((c) => c === '.').length);
+  else value = Math.max(...PREFERENCE.filter((i) => board[i] === '.')
+    .map((i) => -score(place(board, i, mark), other(mark))));
+  memo.set(key, value);
+  return value;
+}
+
+// Would the other player win by taking this square?
+const blocks = (board, cell, mark) => winner(place(board, cell, other(mark))) === other(mark);
+
+function bestMove(board, mark) {
+  let best = null;
+  let bestValue = -Infinity;
+  for (const cell of PREFERENCE) {
+    if (board[cell] !== '.') continue;
+    const value = -score(place(board, cell, mark), other(mark));
+    // Between equally good moves, even losing ones, put up a fight.
+    if (value > bestValue || (value === bestValue && blocks(board, cell, mark) && !blocks(board, best, mark))) {
+      best = cell;
+      bestValue = value;
+    }
+  }
+  return best;
+}
+
+// Each edition of the book hides one deliberate mistake: on one board, Bolt
+// plays `reply` instead of his best move. `line` is the reader's winning moves,
+// and the mistake comes after the first `at` of them.
+const boltReply = (board, secret = null) => (
+  secret && board === secret.board ? secret.reply : bestMove(board, 'O'));
+
+const emptyCells = (board) => [...board].flatMap((c, i) => (c === '.' ? [i] : []));
+const openingFor = (first) => (first === 'bolt' ? place(EMPTY_BOARD, bestMove(EMPTY_BOARD, 'O'), 'O') : EMPTY_BOARD);
+
+// Every reader line that wins from here against Bolt's best play.
+function winsFrom(board, moves = []) {
+  return emptyCells(board).flatMap((cell) => {
+    let next = place(board, cell, 'X');
+    if (winner(next) === 'X') return [[...moves, cell]];
+    if (winner(next)) return [];
+    next = place(next, bestMove(next, 'O'), 'O');
+    return winner(next) ? [] : winsFrom(next, [...moves, cell]);
+  });
+}
+
+// Hard mistakes only: at least 2 reader moves before it, at least 2 after,
+// and exactly one way to cash it in.
+function findSecrets(first) {
+  const found = [];
+  const seen = new Set();
+  const walk = (board, moves) => {
+    for (const cell of emptyCells(board)) {
+      const asked = place(board, cell, 'X');
+      if (winner(asked)) continue;
+      const path = [...moves, cell];
+      const best = bestMove(asked, 'O');
+      if (!seen.has(asked) && path.length >= 2) {
+        seen.add(asked);
+        for (const reply of emptyCells(asked)) {
+          if (reply === best || winner(place(asked, reply, 'O'))) continue;
+          const wins = winsFrom(place(asked, reply, 'O'));
+          if (wins.length === 1 && wins[0].length >= 2) {
+            found.push({ first, board: asked, reply, at: path.length, line: [...path, ...wins[0]] });
+          }
+        }
+      }
+      const answered = place(asked, best, 'O');
+      if (!winner(answered)) walk(answered, path);
+    }
+  };
+  walk(openingFor(first), []);
+  return found;
+}
+
+const SECRETS = [...findSecrets('reader'), ...findSecrets('bolt')];
+
+const pickSecret = (seed) => SECRETS[Math.abs(Math.trunc(seed)) % SECRETS.length];
+
+// What just happened on a page, so the storybook never has to work out the rules.
+function facts(board, boltMove, secret) {
+  const count = (line, mark) => line.filter((i) => board[i] === mark).length;
+  return {
+    line: winningLine(board),
+    blocked: LINES.some((line) => line.includes(boltMove) && count(line, 'X') === 2),
+    threatens: LINES.some((line) => count(line, 'O') === 2 && count(line, '.') === 1),
+    slip: Boolean(secret) && boltMove === secret.reply && place(secret.board, secret.reply, 'O') === board,
+  };
+}
+
+// Small seeded random generator, so page numbers are the same on every visit.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Build one volume. `first` is 'reader' or 'bolt'; `secret` is the edition's mistake.
+// A page is a board plus the square Bolt has just filled (null if none).
+function buildBook(first, secret = null) {
+  const mistake = secret?.first === first ? secret : null;
+  const found = new Map();
+
+  const visit = (board, boltMove) => {
+    const key = `${board}:${boltMove}`;
+    if (found.has(key)) return key;
+    const status = winner(board);
+    const result = status === 'O' ? 'bolt' : status === 'X' ? 'you' : status;
+    const page = { board, boltMove, result, next: {} };
+    found.set(key, page);
+    if (!result) {
+      for (let cell = 0; cell < 9; cell++) {
+        if (board[cell] !== '.') continue;
+        let after = place(board, cell, 'X');
+        let reply = null;
+        if (!winner(after)) {
+          reply = boltReply(after, mistake);
+          after = place(after, reply, 'O');
+        }
+        page.next[cell] = visit(after, reply);
+      }
+    }
+    return key;
+  };
+
+  const opening = first === 'bolt' ? bestMove(EMPTY_BOARD, 'O') : null;
+  visit(opening === null ? EMPTY_BOARD : place(EMPTY_BOARD, opening, 'O'), opening);
+
+  // Page 1 stays at the front; every other page is scattered through the book.
+  const [start, ...rest] = found.keys();
+  const random = seeded(first === 'bolt' ? 1977 : 2014);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  const numberOf = new Map([start, ...rest].map((key, i) => [key, i + 1]));
+
+  const pages = {};
+  for (const [key, { board, boltMove, result, next }] of found) {
+    const number = numberOf.get(key);
+    const links = Object.fromEntries(Object.entries(next).map(([cell, k]) => [cell, numberOf.get(k)]));
+    pages[number] = { number, board, boltMove, result, links, ...facts(board, boltMove, mistake) };
+  }
+  return { first, count: found.size, pages };
+}
+return { EMPTY_BOARD, winningLine, winner, place, bestMove, boltReply, SECRETS, pickSecret, buildBook };
+})();
+/* BOOK:END */
+/* STORY:START */
+const { INTRO, SQUARES, FACTS, hints, hint, LINES_OF, say, fact, sass, moveText } = (() => {
+// Everything Bolt says. Pure text and choices: tests import this file,
+// and build.mjs copies it into the storybook page.
+
+const INTRO = [
+  {
+    title: 'Once upon a Tuesday',
+    words: 'There lived a man called Bartholomew Bolt, the finest noughts-and-crosses player in the world. He told everyone so. Daily.',
+  },
+  {
+    title: 'The boast',
+    words: '“Nobody will ever beat me!” he bellowed at a quiet old bookbinder, who had only asked him to move his elbow off the glue.',
+  },
+  {
+    title: 'The curse',
+    words: '“Then stay until somebody does,” said the bookbinder. She stitched him into this book as a tin robot, locked in a castle of paper stone, and threw it into the sea. It washed up here, and the sand swallowed it.',
+  },
+  {
+    title: 'Enter: you',
+    words: 'You dug it up. Beat Bolt and Bartholomew goes free. He says it cannot be done, and nearly every page agrees. But every copy hides one page where he slips. Tap a square to turn to its page.',
+  },
+];
+
+const SQUARES = [
+  'top left corner', 'top edge', 'top right corner',
+  'left edge', 'centre', 'right edge',
+  'bottom left corner', 'bottom edge', 'bottom right corner',
+];
+
+const FACTS = [
+  'There are 255,168 different games of noughts and crosses. I have won the good ones.',
+  'Of all possible games, the first player wins 131,184, the second 77,904, and 46,080 are draws.',
+  'If neither player slips, every game is a draw. I never slip. Obviously.',
+  'Ignore mirror images and turns, and there are only 765 different positions. I am handsome in all of them.',
+  'There are exactly 8 ways to make three in a row. I admire each one personally.',
+  'There are only 3 really different opening moves: corner, edge, centre.',
+  'OXO, made in 1952 on the EDSAC computer, was one of the very first video games.',
+  'In 1950 a giant machine called Bertie the Brain played this game in Toronto. A distant, duller relative.',
+  'In 1961 Donald Michie taught 304 matchboxes to play. They learned. Will you?',
+  'Students once built a noughts-and-crosses computer out of Tinkertoys. I am made of finer stuff.',
+  'Romans played a cousin of this game, terni lapilli, with just three pieces each.',
+  'Here it is noughts and crosses. Across the ocean they say tic-tac-toe. I am superb in both.',
+  'Mathematicians call this the 3,3,3-game: a 3 by 3 board, 3 in a row to win.',
+  'Answer a corner opening with anything but the centre and you can be forced to lose.',
+  'There are 362,880 orders in which to fill nine squares. Many games stop early, when I win.',
+];
+
+// Bolt cannot keep a secret. Each finished game, one more step of this
+// edition's winning line slips out.
+function hints(secret) {
+  const name = (cell) => `the ${SQUARES[cell]}`;
+  const { first, line, at, reply } = secret;
+  return [
+    first === 'reader'
+      ? 'If you go first you will still lose. Probably. Almost certainly. Forget I said “probably”.'
+      : 'If you let me go first I will still win. Probably. Forget I said “probably”.',
+    `Everyone who comes close starts with ${name(line[0])}. Close is not winning, of course.`,
+    `And next, ${name(line[1])}. …Why do I know this? Forget it.`,
+    `There is ONE page where I simply cannot resist ${name(reply)}. It is a beautiful square. Stop smiling.`,
+    `After I take it, the clever ones go for ${name(line[at])}. Not you, obviously.`,
+    `Faint pencil in the margin: “It’s me, Bartholomew. ${first === 'reader' ? 'Go first' : 'Let him go first'}. Then: ${line.map(name).join(', then ')}. Please hurry.”`,
+  ];
+}
+
+const hint = (secret, level) => (level > 0 ? hints(secret)[Math.min(level, 6) - 1] : '');
+
+const LINES_OF = {
+  intro: [
+    'Psst. This story is about me. Pay attention.',
+    'And I was RIGHT, you know.',
+    'It was one tiny smear of glue.',
+    'Beat me? Ha. HA. Turn the page and try.',
+  ],
+  hello: ['I am BOLT. You are X. Pick a square, if you can find one, and the book turns to its page.'],
+  helloBolt: ['I go first, so you may as well go home. My O is in the centre. You are X.'],
+  title: ['Who goes first? You? How brave. How doomed.'],
+  plain: ['Adorable.', 'Is that your best?', 'I have seen better moves from a teapot.', 'Yawn.'],
+  corner: ['A corner. Who taught you that? Rude.', 'Ooh, a corner. Somebody read a pamphlet.', 'Corners. How very pointy of you.'],
+  edge: ['An edge? AN EDGE? Delicious.', 'The edge. Where good games go to die.', 'You chose the side. How shy.'],
+  centre: ['The centre. How original. Nobody has EVER done that.', 'Middle child energy.', 'The centre was my favourite. Was.'],
+  blocked: ['Denied!', 'Did you think I would not see that?', 'Blocked. Cry quietly, please.'],
+  threat: ['Tremble.', 'Look closely. Or do not. It is funnier.', 'Observe true genius.'],
+  blockedThreat: ['Blocked you AND set a trap. I am unbearable.', 'Defence and attack at once. Applaud.'],
+  slip: ['Wait. WAIT. That was on purpose. A deliberate, beautiful corner. Stop looking at the board.'],
+  loss: ['Three in a row! Bow before the tin genius.', 'I win. Frame this page.', 'Victory! Again! It gets lonely being this good.'],
+  draw: ['A draw. I allowed it. Charity.', 'A draw?! Hmph. You are almost interesting.', 'Level. Do not let it go to your head.'],
+  freed: ['You… you beat me. Nobody has EVER… (sniff) …thank you. I am Bartholomew again, and I am going to be so humble. The most humble man alive.'],
+  back: ['A take-back? Fine, coward.', 'Rewriting history, are we?', 'Going backwards suits you.'],
+  shy: ['H-hey! Don’t look back there!'],
+};
+
+const pick = (list, n) => list[Math.abs(n) % list.length];
+
+function say(key, n = 0, values = {}) {
+  return pick(LINES_OF[key], n).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+}
+
+const fact = (n) => pick(FACTS, n);
+
+// Bolt's remark on arriving at a page. The same page gets the same remark.
+function sass(page, { readerMove = null } = {}) {
+  const move = readerMove === null ? 'plain' : readerMove === 4 ? 'centre' : readerMove % 2 === 0 ? 'corner' : 'edge';
+  const key = page.result === 'bolt' ? 'loss'
+    : page.result === 'draw' ? 'draw'
+    : page.result === 'you' ? 'freed'
+    : page.slip ? 'slip'
+    : page.blocked && page.threatens ? 'blockedThreat'
+    : page.blocked ? 'blocked'
+    : page.threatens ? 'threat'
+    : move;
+  return say(key, page.number);
+}
+
+const moveText = (page) => (page.boltMove === null || page.result === 'you'
+  ? '' : `Page ${page.number}: my O goes in the ${SQUARES[page.boltMove]}.`);
+return { INTRO, SQUARES, FACTS, hints, hint, LINES_OF, say, fact, sass, moveText };
+})();
+/* STORY:END */
+/* SAND:START */
+const { DIG_THRESHOLD, createDig, digSpot, mountSand } = (() => {
+// The sand over the buried book. The bookkeeping is pure (and tested);
+// mountSand draws it on a canvas in the browser.
+
+const DIG_THRESHOLD = 0.55;
+const COLS = 14;
+const ROWS = 10;
+const RADIUS = 0.17;
+
+// Tracks which parts of the book are uncovered, on a coarse grid. x and y run 0..1.
+function createDig() {
+  const open = new Set();
+  return {
+    scoop(x, y) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const dx = (c + 0.5) / COLS - x;
+          const dy = (r + 0.5) / ROWS - y;
+          if (dx * dx + dy * dy <= RADIUS * RADIUS) open.add(r * COLS + c);
+        }
+      }
+    },
+    cleared: () => open.size / (COLS * ROWS),
+    done: () => open.size / (COLS * ROWS) >= DIG_THRESHOLD,
+  };
+}
+
+// Where the n-th keyboard scoop lands: a spiral out from the middle.
+function digSpot(n) {
+  const turn = n * 2.399963; // golden angle
+  const reach = Math.min(0.42, 0.09 * Math.sqrt(n + 1));
+  return [0.5 + reach * Math.cos(turn), 0.5 + reach * Math.sin(turn) * 0.9]
+    .map((v) => Math.min(1, Math.max(0, v)));
+}
+
+// Paints sand on the canvas; scoop(x, y) clears a soft hole and throws grains.
+// With { image, place } the sand is cut from the beach photo, placed so it lines
+// up with the same photo behind the canvas; without it, sand is drawn by hand.
+function mountSand(canvas, { calm = false, image = null, place = null } = {}) {
+  const ctx = canvas.getContext('2d');
+  const dig = createDig();
+  const { width, height } = canvas;
+
+  ctx.globalCompositeOperation = 'source-over';
+  if (image && place) paintPhoto(ctx, width, height, image, place);
+  else paintSand(ctx, width, height);
+
+  function scoop(x, y) {
+    dig.scoop(x, y);
+    const cx = x * width;
+    const cy = y * height;
+    const r = RADIUS * Math.min(width, height) * 1.6;
+    ctx.globalCompositeOperation = 'destination-out';
+    const hole = ctx.createRadialGradient(cx, cy, r * 0.3, cx, cy, r);
+    hole.addColorStop(0, '#000');
+    hole.addColorStop(1, '#0000');
+    ctx.fillStyle = hole;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    if (!calm) throwGrains(canvas, cx, cy);
+  }
+
+  return { scoop, done: dig.done, cleared: dig.cleared };
+}
+
+function throwGrains(canvas, x, y) {
+  const parent = canvas.parentElement;
+  if (!parent) return;
+  const scale = canvas.getBoundingClientRect().width / canvas.width || 1;
+  for (let i = 0; i < 14; i++) {
+    const grain = document.createElement('i');
+    grain.className = 'grain';
+    const angle = Math.random() * Math.PI * 2;
+    const distance = 30 + Math.random() * 60;
+    grain.style.left = `${canvas.offsetLeft + x * scale}px`;
+    grain.style.top = `${canvas.offsetTop + y * scale}px`;
+    grain.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+    grain.style.setProperty('--dy', `${Math.sin(angle) * distance - 40}px`);
+    grain.addEventListener('animationend', () => grain.remove());
+    parent.append(grain);
+  }
+}
+
+function paintPhoto(ctx, width, height, image, place) {
+  ctx.drawImage(image, place.x, place.y, place.width, place.height);
+  // Light from the top left, shade at the foot: the flat photo reads as a heap.
+  const light = ctx.createLinearGradient(0, 0, width * 0.3, height);
+  light.addColorStop(0, '#fff3dc40');
+  light.addColorStop(0.55, '#fff3dc00');
+  light.addColorStop(1, '#5a3c1a38');
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, width, height);
+}
+
+function paintSand(ctx, width, height) {
+  const grains = ['#c8a676', '#b8925f', '#d9bc8c', '#a98352', '#e3cba0'];
+  ctx.fillStyle = '#c8a676';
+  ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < (width * height) / 18; i++) {
+    ctx.fillStyle = grains[i % grains.length];
+    ctx.fillRect(Math.random() * width, Math.random() * height, 1.6, 1.6);
+  }
+  // A few ripples where the wind has combed the sand.
+  ctx.strokeStyle = '#a9855433';
+  ctx.lineWidth = 3;
+  for (let y = 18; y < height; y += 26) {
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 12) ctx.lineTo(x, y + Math.sin(x / 40 + y) * 4);
+    ctx.stroke();
+  }
+}
+return { DIG_THRESHOLD, createDig, digSpot, mountSand };
+})();
+/* SAND:END */
+/* TURN:START */
+const { curlAngles, turnPage, liftPage } = (() => {
+// A page that curls as it turns. curlAngles is pure (and tested); turnPage
+// builds the curling leaf in the browser and animates it.
+
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+// The leaf is cut into nested strips, each turning a little further than the
+// one before, so the free edge leads and the page bends. Returns each strip's
+// angle relative to its parent, in degrees. progress runs 0..1.
+function curlAngles(progress, strips) {
+  const turned = 180 * ease(progress);
+  const bend = Math.sin(Math.PI * progress) * 75;
+  // Thousandths of a degree, so the strips add up to exactly the outer edge's angle.
+  const absolute = Array.from({ length: strips }, (_, i) => (
+    Math.round(1000 * Math.min(180, turned + bend * (i / (strips - 1)) ** 1.4))));
+  return absolute.map((angle, i) => (i ? angle - absolute[i - 1] : angle) / 1000);
+}
+
+const STRIPS = 10;
+const DURATION = 900;
+
+function box(className, styles = {}) {
+  const el = document.createElement('div');
+  el.className = className;
+  Object.assign(el.style, styles);
+  return el;
+}
+
+function slice(page, offset, width) {
+  const face = page.cloneNode(true);
+  face.removeAttribute('id');
+  face.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  Object.assign(face.style, { left: `${offset}px`, width: `${width}px` });
+  return face;
+}
+
+const place = (el, rect) => Object.assign(el.style, {
+  top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+});
+
+// Turn the old page over onto the new one.
+// next: the right-hand page turns leftwards. prev: the left-hand page turns rightwards.
+// front/back are copies of the page on each side of the leaf; under is the copy
+// that stays on the other side until the leaf lands. Returns a function that stops it.
+function turnPage({ spread, rects, front, back, under, direction, onDone = () => {} }) {
+  const next = direction === 'next';
+  const sheet = next ? rects.right : rects.left;
+  const other = next ? rects.left : rects.right;
+  const { width } = sheet;
+  const strip = width / STRIPS;
+  const sign = next ? -1 : 1;
+
+  const keep = box('leaf under');
+  place(keep, other);
+  keep.append(under);
+
+  const leaf = box('leaf curl');
+  place(leaf, sheet);
+  const cast = box('leaf cast');
+  place(cast, other);
+
+  const strips = [];
+  let parent = leaf;
+  for (let i = 0; i < STRIPS; i++) {
+    const at = next ? i * strip : width - (i + 1) * strip;
+    const s = box('strip', {
+      width: `${strip + 0.6}px`,
+      left: i === 0 ? `${at}px` : `${next ? strip : -strip}px`,
+      transformOrigin: next ? 'left center' : 'right center',
+    });
+    const frontFace = box('face');
+    frontFace.append(slice(front, -at, width));
+    const backFace = box('face flip-side');
+    backFace.append(slice(back, -(width - at - strip), width));
+    const shades = [box('shade'), box('shade')];
+    frontFace.append(shades[0]);
+    backFace.append(shades[1]);
+    s.append(frontFace, backFace);
+    parent.append(s);
+    strips.push({ s, shades });
+    parent = s;
+  }
+  spread.append(keep, cast, leaf);
+
+  let frame = 0;
+  const started = performance.now();
+  const step = (now) => {
+    const progress = Math.min(1, (now - started) / DURATION);
+    const angles = curlAngles(progress, STRIPS);
+    let total = 0;
+    strips.forEach(({ s, shades }, i) => {
+      total += angles[i];
+      s.style.transform = `rotateY(${sign * angles[i]}deg)`;
+      const light = Math.sin((total * Math.PI) / 180);
+      shades[0].style.opacity = (0.45 * light).toFixed(3);
+      shades[1].style.opacity = (0.3 * light).toFixed(3);
+    });
+    cast.style.opacity = (0.55 * Math.sin(Math.PI * progress)).toFixed(3);
+    if (progress < 1) frame = requestAnimationFrame(step);
+    else stop(true);
+  };
+  function stop(finished = false) {
+    cancelAnimationFrame(frame);
+    [keep, cast, leaf].forEach((el) => el.remove());
+    if (finished) onDone();
+  }
+  frame = requestAnimationFrame(step);
+  return stop;
+}
+
+// On a phone the pages are stacked, so the old page simply lifts away upwards.
+function liftPage({ spread, rect, front }) {
+  const leaf = box('leaf lift');
+  place(leaf, rect);
+  leaf.append(front);
+  leaf.addEventListener('animationend', (event) => { if (event.target === leaf) leaf.remove(); });
+  spread.append(leaf);
+  return () => leaf.remove();
+}
+return { curlAngles, turnPage, liftPage };
+})();
+/* TURN:END */
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Each edition (a random seed) hides a different mistake, so its own pages.
+  const editions = new Map();
+  function volumesFor(seed) {
+    if (!editions.has(seed)) {
+      const secret = pickSecret(seed);
+      editions.set(seed, { secret, reader: buildBook('reader', secret), bolt: buildBook('bolt', secret) });
+    }
+    return editions.get(seed);
+  }
+  const newSeed = () => Math.floor(Math.random() * 2147483647);
+  const whole = (n, low = 0, high = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && n >= low && n <= high;
+
+  function loadEdition() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('bolt-edition'));
+      if (whole(saved?.seed) && whole(saved?.games)) return saved;
+    } catch { /* a fresh edition, then */ }
+    return { seed: newSeed(), games: 0 };
+  }
+  const saveEdition = () => {
+    try {
+      window.localStorage.setItem('bolt-edition', JSON.stringify({ seed: state.seed, games: state.games }));
+    } catch { /* the hints just start over next time */ }
+  };
+
+  // view: 'film' | 'buried' | 'cover' | 'intro' | 'title' | 'play'. history holds the pages read.
+  // told: the story has been read. games: finished games this edition (one hint each).
+  let state = { view: 'film', first: 'reader', history: [1], told: false, ...loadEdition() };
+  let introPage = 0;
+  let remark = '';
+
+  const volume = () => volumesFor(state.seed)[state.first];
+  const secret = () => volumesFor(state.seed).secret;
+  const currentPage = () => volume().pages[state.history.at(-1)];
+
+  const boltSvg = (mood = '') => `
+  <svg class="bolt ${mood}" viewBox="0 0 200 240" role="img" aria-label="Bolt the robot">
+    <ellipse cx="100" cy="230" rx="66" ry="8" fill="#00000026"/>
+    <g class="all" stroke="#2a2350" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="66" y="190" width="22" height="24" fill="#9b5de5"/><rect x="112" y="190" width="22" height="24" fill="#9b5de5"/>
+      <rect x="52" y="208" width="46" height="20" rx="10" fill="#ff5a5f"/><rect x="102" y="208" width="46" height="20" rx="10" fill="#ff5a5f"/>
+      <g class="arm-l"><rect x="28" y="130" width="22" height="52" rx="11" fill="#00b8ad"/><circle cx="39" cy="184" r="12" fill="#ff5a5f"/></g>
+      <g class="arm-r"><rect x="150" y="130" width="22" height="52" rx="11" fill="#00b8ad"/><circle cx="161" cy="184" r="12" fill="#ff5a5f"/></g>
+      <rect x="50" y="114" width="100" height="84" rx="26" fill="#ffc93c"/>
+      <rect x="68" y="132" width="64" height="40" rx="9" fill="#fffdf4"/>
+      <circle cx="82" cy="146" r="5" fill="#ff5a5f"/><circle cx="100" cy="146" r="5" fill="#00b8ad"/><circle cx="118" cy="146" r="5" fill="#9b5de5"/>
+      <path d="M82 161h36" fill="none"/>
+      <g class="antenna"><path d="M100 40V16" fill="none"/><circle cx="100" cy="14" r="9" fill="#ff5a5f"/></g>
+      <circle cx="46" cy="86" r="14" fill="#ff5a5f"/><circle cx="154" cy="86" r="14" fill="#ff5a5f"/>
+      <path d="M46 108C46 62 66 38 100 38s54 24 54 70z" fill="#00b8ad"/>
+      <g class="eye"><circle cx="100" cy="76" r="23" fill="#fffdf4"/><circle cx="100" cy="76" r="12" fill="#2a2350" stroke="none"/><circle cx="105" cy="71" r="4" fill="#fff" stroke="none"/></g>
+      <path d="M84 104q16 ${mood === 'draw' ? 0 : 9} 32 0" fill="none"/>
+    </g>
+  </svg>`;
+
+  const MARKS = {
+    X: '<svg class="x" viewBox="0 0 100 100"><path d="M18 20C40 42 62 62 83 82"/><path d="M82 18C60 40 40 60 17 81"/></svg>',
+    O: '<svg class="o" viewBox="0 0 100 100"><path d="M53 15C28 14 14 31 15 52s17 34 37 33 34-17 33-36S72 17 47 17"/></svg>',
+  };
+  const GRID = '<svg class="grid-lines" viewBox="0 0 300 300" aria-hidden="true"><path d="M101 8q-5 140 1 284"/><path d="M199 9q6 146-1 283"/><path d="M9 100q140 6 283-1"/><path d="M8 200q142-6 284 1"/></svg>';
+  // The same robot from behind.
+  const rearSvg = () => `
+  <svg class="bolt rear-view" viewBox="0 0 200 240" role="img" aria-label="Bolt seen from behind, blushing">
+    <ellipse cx="100" cy="230" rx="66" ry="8" fill="#00000026"/>
+    <g stroke="#2a2350" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="66" y="194" width="22" height="22" fill="#9b5de5"/><rect x="112" y="194" width="22" height="22" fill="#9b5de5"/>
+      <rect x="54" y="210" width="42" height="18" rx="9" fill="#ff5a5f"/><rect x="104" y="210" width="42" height="18" rx="9" fill="#ff5a5f"/>
+      <rect x="28" y="128" width="22" height="52" rx="11" fill="#00b8ad"/><rect x="150" y="128" width="22" height="52" rx="11" fill="#00b8ad"/>
+      <rect x="50" y="112" width="100" height="68" rx="24" fill="#ffc93c"/>
+      <circle cx="78" cy="180" r="25" fill="#ffc93c"/><circle cx="122" cy="180" r="25" fill="#ffc93c"/>
+      <rect x="76" y="126" width="48" height="26" rx="7" fill="#fffdf4"/><path d="M86 139h28" fill="none"/>
+      <g class="antenna"><path d="M100 40V16" fill="none"/><circle cx="100" cy="14" r="9" fill="#ff5a5f"/></g>
+      <circle cx="46" cy="86" r="14" fill="#ff5a5f"/><circle cx="154" cy="86" r="14" fill="#ff5a5f"/>
+      <path d="M46 108C46 62 66 38 100 38s54 24 54 70z" fill="#00b8ad"/>
+      <path d="M100 40v66" fill="none"/>
+      <g stroke="none" fill="#ff8fa3"><ellipse cx="62" cy="96" rx="11" ry="7"/><ellipse cx="138" cy="96" rx="11" ry="7"/></g>
+    </g>
+  </svg>`;
+
+  // Bartholomew, as he was.
+  const manSvg = (mood = '') => `
+  <svg class="man ${mood}" viewBox="0 0 200 240" role="img" aria-label="Bartholomew Bolt, a man with a large moustache">
+    <ellipse cx="100" cy="230" rx="62" ry="8" fill="#00000026"/>
+    <g stroke="#2a2350" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="70" y="180" width="24" height="42" fill="#4b3fb5"/><rect x="106" y="180" width="24" height="42" fill="#4b3fb5"/>
+      <rect x="54" y="214" width="42" height="16" rx="8" fill="#ff5a5f"/><rect x="104" y="214" width="42" height="16" rx="8" fill="#ff5a5f"/>
+      <path d="M66 128L36 168M134 128l30 40" stroke="#00b8ad" stroke-width="18"/>
+      <circle cx="34" cy="172" r="10" fill="#f2c29b"/><circle cx="166" cy="172" r="10" fill="#f2c29b"/>
+      <path d="M60 126q40-18 80 0l-6 60H66z" fill="#ffc93c"/>
+      <path d="M100 120v62" fill="none"/>
+      <circle cx="100" cy="86" r="36" fill="#f2c29b"/>
+      <path d="M66 58h68M76 58V18h48v40" fill="#00b8ad"/><path d="M76 46h48" stroke="#ff5a5f" stroke-width="9"/>
+      <circle cx="87" cy="80" r="4" fill="#2a2350"/><circle cx="113" cy="80" r="4" fill="#2a2350"/>
+      <path d="M100 98c-12-10-30-4-34 6 12 8 26 6 34-2 8 8 22 10 34 2-4-10-22-16-34-6z" fill="#7a4a2b"/>
+    </g>
+  </svg>`;
+
+  // The square the reader filled on the way to this page.
+  function readerMove(page) {
+    const before = volume().pages[state.history.at(-2)];
+    if (!before) return null;
+    const cell = [...page.board].findIndex((mark, i) => mark === 'X' && before.board[i] === '.');
+    return cell < 0 ? null : cell;
+  }
+
+  function boardHtml(page) {
+    const cells = [...page.board].map((mark, i) => {
+      const fresh = i === page.boltMove ? ' new' : '';
+      if (mark !== '.') return `<div class="cell${fresh}" role="img" aria-label="${mark} in the ${SQUARES[i]}">${MARKS[mark]}</div>`;
+      if (page.result) return '<div class="cell"></div>';
+      return `<button type="button" class="cell" data-cell="${i}" aria-label="Put X in the ${SQUARES[i]}, turn to page ${page.links[i]}"></button>`;
+    }).join('');
+    let strike = '';
+    if (page.line) {
+      const point = (i) => [50 + (i % 3) * 100, 50 + Math.floor(i / 3) * 100];
+      const [x1, y1] = point(page.line[0]);
+      const [x2, y2] = point(page.line[2]);
+      strike = `<svg class="strike" viewBox="0 0 300 300" aria-hidden="true"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg>`;
+    }
+    return `<div class="board${page.result === 'you' ? ' glow' : ''}">${GRID}${cells}${strike}</div>`;
+  }
+
+  function confetti() {
+    if (calm.matches) return;
+    const colors = ['--coral', '--teal', '--sun', '--grape'];
+    for (let i = 0; i < 60; i++) {
+      const bit = document.createElement('i');
+      bit.className = 'confetti';
+      bit.style.left = `${Math.random() * 100}vw`;
+      bit.style.background = `var(${colors[i % colors.length]})`;
+      bit.style.animationDelay = `${Math.random() * 0.8}s`;
+      bit.addEventListener('animationend', () => bit.remove());
+      document.body.append(bit);
+    }
+  }
+
+  const button = (data, label, style = '') => `<button type="button" class="btn ${style}" ${data}>${label}</button>`;
+
+  function walls(n) {
+    $('left-page').className = `page left p${n % 5}`;
+    $('right-page').className = `page right p${(n + 2) % 5}`;
+  }
+
+  function renderIntro() {
+    const { title, words } = INTRO[introPage];
+    const last = introPage === INTRO.length - 1;
+    walls(introPage);
+    $('speech').textContent = say('intro', introPage);
+    $('page-bolt').innerHTML = introPage < 2 ? manSvg() : boltSvg();
+    $('aside').textContent = '';
+    $('folio-left').textContent = `Story page ${introPage + 1} of ${INTRO.length}`;
+    $('right-page').innerHTML = `
+      <div class="title-page">
+        <h2>${title}</h2>
+        <p class="story">${words}</p>
+        <div class="choices">
+          ${button('data-intro="next"', last ? 'I will beat him' : 'Next page', 'sun')}
+          ${last ? '' : button('data-intro="skip"', 'Skip the story')}
+        </div>
+      </div>`;
+  }
+
+  function renderTitle() {
+    walls(4);
+    $('speech').textContent = say('title');
+    $('page-bolt').innerHTML = boltSvg();
+    $('aside').textContent = state.games ? `Remember: ${hint(secret(), state.games)}` : fact(0);
+    $('folio-left').textContent = '';
+    $('right-page').innerHTML = `
+      <div class="title-page">
+        <h2>Who goes first?</h2>
+        <div class="choices">
+          ${button('data-first="reader"', 'I go first', 'sun')}
+          ${button('data-first="bolt"', 'Bolt goes first', 'teal')}
+        </div>
+        <p class="hint">Somewhere in this copy is one page where Bolt slips. Every game you finish, he lets a little more slip out.</p>
+      </div>`;
+  }
+
+  function renderPlay() {
+    const page = currentPage();
+    walls(page.number);
+    let speech = remark;
+    if (!speech && page.number === 1) speech = say(state.first === 'bolt' ? 'helloBolt' : 'hello');
+    if (!speech) speech = `${sass(page, { readerMove: readerMove(page) })} ${moveText(page)}`.trim();
+    $('speech').textContent = speech;
+
+    let aside = '';
+    if (page.result === 'bolt' || page.result === 'draw') aside = `Bolt lets something slip: ${hint(secret(), state.games)}`;
+    else if (!page.result && page.number === 1 && state.games) aside = `Remember: ${hint(secret(), state.games)}`;
+    else if (!page.result && page.number % 2 === 0) aside = `Bolt knows: ${fact(page.number)}`;
+    $('aside').textContent = aside;
+
+    const mood = page.result === 'bolt' ? 'win' : page.result === 'draw' ? 'draw' : '';
+    $('page-bolt').innerHTML = page.result === 'you' ? manSvg('freed') : boltSvg(mood);
+    $('folio-left').textContent = `Page ${page.number} of ${volume().count}`;
+
+    const heading = { bolt: 'Bolt wins!', draw: "It's a draw!", you: 'You set him free!' }[page.result] ?? 'Your turn';
+    const below = page.result
+      ? `${page.result === 'you' ? '<p class="hint">The End. Somewhere, a new copy washes up…</p>' : ''}${button('data-again', page.result === 'you' ? 'Find a new copy' : 'Play again', 'sun')}`
+      : '<p class="hint">Tap a square. The book turns to its page.</p>';
+    $('right-page').innerHTML = `<h2>${heading}</h2>${boardHtml(page)}${below}`;
+    $('back').disabled = state.history.length < 2;
+  }
+
+  // The film plays over whichever beach is waiting under it.
+  function renderFilm() {
+    const shown = state.view === 'film';
+    $('film').classList.toggle('shown', shown);
+    $('film').classList.toggle('still', calm.matches);
+    const video = $('film-video');
+    if (shown && !calm.matches) video.play()?.catch?.(() => {});
+    else video.pause();
+  }
+
+  function render() {
+    const { view } = state;
+    const open = ['intro', 'title', 'play'].includes(view);
+    const ground = view === 'film' ? (sand?.done() ? 'cover' : 'buried') : view;
+    document.querySelectorAll('.confetti').forEach((bit) => bit.remove());
+    renderFilm();
+    $('closed').hidden = open;
+    $('sand').hidden = ground !== 'buried';
+    $('dig-row').hidden = ground !== 'buried';
+    $('open3d').hidden = !open;
+    $('controls').hidden = !open;
+    $('back').hidden = view !== 'play';
+    $('again').hidden = view !== 'play';
+    if (ground === 'buried') mountDig();
+    if (view === 'intro') renderIntro();
+    if (view === 'title') renderTitle();
+    if (view === 'play') {
+      renderPlay();
+      if (['bolt', 'you'].includes(currentPage().result) && !remark) confetti();
+    }
+  }
+
+  // ---------- timing ----------
+  let timers = [];
+  let stopTurn = () => {};
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+  // Drop anything left over from the last screen change.
+  function settle() {
+    timers.forEach(clearTimeout);
+    timers = [];
+    stopTurn();
+    stopTurn = () => {};
+    $('closed').classList.remove('opening', 'back', 'hop', 'instant');
+    $('open3d').classList.remove('arriving');
+    $('spread').querySelectorAll('.leaf').forEach((leaf) => leaf.remove());
+  }
+
+  // If redrawing removed or hid the focused control, move focus to the new screen.
+  function keepFocus(from) {
+    if (!from || from === document.body) return;
+    if (from.isConnected && !from.disabled && !from.closest('[hidden]')) return;
+    const next = ['buried', 'cover'].includes(state.view) ? $('open-book') : $('right-page').querySelector('button');
+    next?.focus({ preventScroll: true });
+  }
+
+  // Copies of both pages and where they sit, taken before the redraw.
+  function snapshotPages() {
+    const copy = (el) => {
+      const clone = el.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+      return clone;
+    };
+    const rect = (el) => ({ top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight });
+    return { copy, left: copy($('left-page')), right: copy($('right-page')), rects: { left: rect($('left-page')), right: rect($('right-page')) } };
+  }
+
+  function startTurn(before, direction) {
+    const { rects } = before;
+    if (rects.left.top !== rects.right.top) {
+      stopTurn = liftPage({ spread: $('spread'), rect: rects.right, front: before.right });
+      return;
+    }
+    const next = direction === 'next';
+    stopTurn = turnPage({
+      spread: $('spread'),
+      rects,
+      direction,
+      front: next ? before.right : before.left,
+      back: before.copy($(next ? 'left-page' : 'right-page')),
+      under: next ? before.left : before.right,
+      onDone: () => { stopTurn = () => {}; },
+    });
+  }
+
+  function go(changes, { turn = false, say: words = '' } = {}) {
+    settle();
+    remark = words;
+    const from = document.activeElement;
+    const before = turn && !$('open3d').hidden && !calm.matches ? snapshotPages() : null;
+    state = { ...state, ...changes };
+    render();
+    if (before) startTurn(before, turn);
+    keepFocus(from);
+    restartIdle();
+  }
+
+  // ---------- the film ----------
+  // Left alone on the beach or the closed book, the film comes back. Never over the open book.
+  const IDLE_MS = 45000;
+  let idle = null;
+  function restartIdle() {
+    clearTimeout(idle);
+    if (['buried', 'cover'].includes(state.view)) idle = setTimeout(() => go({ view: 'film' }), IDLE_MS);
+  }
+  function leaveFilm() {
+    if (state.view === 'film') go({ view: sand?.done() ? 'cover' : 'buried' });
+  }
+  $('film').addEventListener('click', leaveFilm);
+  $('film-sound').addEventListener('click', (event) => {
+    event.stopPropagation?.();
+    const video = $('film-video');
+    video.muted = !video.muted;
+    $('film-sound').textContent = video.muted ? 'Sound on' : 'Sound off';
+  });
+  document.addEventListener('keydown', (event) => {
+    if (state.view !== 'film') return restartIdle();
+    if (event.key === 'Tab' || event.target === $('film-sound')) return;
+    event.preventDefault();
+    leaveFilm();
+  });
+  document.addEventListener('pointerdown', restartIdle);
+
+  // ---------- digging ----------
+  let sand = null;
+  let scoops = 0;
+  let digging = false;
+  // The beach photo, for the sand over the book.
+  const photo = document.createElement('img');
+  photo.addEventListener('load', () => {
+    // Swap the drawn sand for the photo if nobody has dug yet.
+    if (sand && scoops === 0 && !digging && sand.cleared() < 0.1) { sand = null; render(); }
+  });
+  photo.src = 'assets/beach.webp';
+
+  // Where the photo sits behind the canvas, in the canvas's own pixels.
+  function photoPlace(canvas) {
+    const shore = $('shore').getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
+    if (!photo.naturalWidth || !shore.width || !box.width) return null;
+    const fit = Math.max(shore.width / photo.naturalWidth, shore.height / photo.naturalHeight);
+    const width = photo.naturalWidth * fit;
+    const height = photo.naturalHeight * fit;
+    return {
+      x: shore.left + (shore.width - width) / 2 - box.left,
+      y: shore.top + (shore.height - height) / 2 - box.top,
+      width, height,
+    };
+  }
+
+  function mountDig() {
+    if (sand) return;
+    const canvas = $('sand');
+    const box = canvas.getBoundingClientRect();
+    if (box.width) { canvas.width = Math.round(box.width); canvas.height = Math.round(box.height); }
+    sand = mountSand(canvas, { calm: calm.matches, image: photo, place: photoPlace(canvas) });
+    sand.scoop(0.16, 0.14); // a corner pokes out
+  }
+  function scoop(x, y) {
+    if (state.view !== 'buried' || !sand || sand.done()) return;
+    sand.scoop(x, y);
+    const left = Math.max(0, Math.round((DIG_THRESHOLD - sand.cleared()) * 100));
+    $('dig-note').textContent = sand.done() ? 'There it is!' : `Keep digging… about ${left}% more sand to shift.`;
+    if (sand.done()) {
+      $('sand').classList.add('blown');
+      later(() => { $('sand').classList.remove('blown'); go({ view: 'cover' }); }, calm.matches ? 0 : 700);
+    }
+  }
+  let lastSpot = null;
+  const spotOf = (event) => {
+    const box = $('sand').getBoundingClientRect();
+    return [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
+  };
+  $('sand').addEventListener('pointerdown', (event) => {
+    digging = true;
+    lastSpot = spotOf(event);
+    scoop(...lastSpot);
+  });
+  $('sand').addEventListener('pointermove', (event) => {
+    if (!digging) return;
+    const spot = spotOf(event);
+    if (Math.hypot(spot[0] - lastSpot[0], spot[1] - lastSpot[1]) < 0.12) return;
+    lastSpot = spot;
+    scoop(...spot);
+  });
+  for (const type of ['pointerup', 'pointerleave']) $('sand').addEventListener(type, () => { digging = false; });
+  $('dig').addEventListener('click', () => scoop(...digSpot(scoops++)));
+
+  // ---------- opening and closing ----------
+  function openBook() {
+    if (state.view !== 'cover') return;
+    settle();
+    $('closed').classList.add('opening');
+    later(() => {
+      go({ view: state.told ? 'title' : 'intro' });
+      $('open3d').classList.add('arriving');
+      later(() => $('open3d').classList.remove('arriving'), 750);
+    }, calm.matches ? 0 : 800);
+    introPage = 0;
+  }
+
+  // Fold the right half over (the back cover ends up on top), blush, hop twice, turn over.
+  function closeBook() {
+    if (!['intro', 'title', 'play'].includes(state.view)) return;
+    settle();
+    const right = $('right-page');
+    const stacked = right.offsetTop !== $('left-page').offsetTop;
+    if (!calm.matches && !stacked) {
+      const fold = document.createElement('div');
+      fold.className = 'leaf fold';
+      Object.assign(fold.style, {
+        top: `${right.offsetTop}px`, left: `${right.offsetLeft}px`, width: `${right.offsetWidth}px`, height: `${right.offsetHeight}px`,
+      });
+      const pages = right.cloneNode(true);
+      pages.removeAttribute('id');
+      const rear = document.createElement('div');
+      rear.className = 'cover-face';
+      fold.append(pages, rear);
+      $('spread').append(fold);
+    }
+    const closed = $('closed').classList;
+    later(() => {
+      go({ view: 'cover', history: [1] });
+      if (calm.matches) return;
+      closed.add('instant', 'back');
+      later(() => {
+        closed.remove('instant');
+        closed.add('hop');
+        later(() => closed.remove('back', 'hop'), 1300);
+      }, 900);
+    }, calm.matches || stacked ? 0 : 700);
+  }
+
+  // ---------- playing ----------
+  function turnTo(number) {
+    const finished = volume().pages[number].result ? state.games + 1 : state.games;
+    go({ history: [...state.history, number], games: finished }, { turn: 'next' });
+    saveEdition();
+    $('right-page').querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  function playAgain() {
+    if (state.view === 'play' && currentPage().result === 'you') {
+      go({ view: 'title', history: [1], seed: newSeed(), games: 0 }, { turn: 'next' });
+      saveEdition();
+    } else {
+      go({ view: 'title', history: [1] }, { turn: 'next' });
+    }
+  }
+
+  $('open-book').addEventListener('click', openBook);
+  $('back-cover').addEventListener('click', openBook);
+  $('close').addEventListener('click', closeBook);
+  $('again').addEventListener('click', playAgain);
+  $('back').addEventListener('click', () => {
+    if (state.history.length < 2) return;
+    go({ history: state.history.slice(0, -1) }, { turn: 'prev', say: say('back', state.history.length) });
+  });
+
+  $('right-page').addEventListener('click', (event) => {
+    const pressed = event.target.closest('button');
+    if (!pressed) return;
+    const { intro, first, cell } = pressed.dataset;
+    if (intro === 'next' && introPage < INTRO.length - 1) {
+      introPage += 1;
+      go({}, { turn: 'next' });
+    } else if (intro) {
+      go({ view: 'title', told: true }, { turn: 'next' });
+    } else if (first) {
+      go({ view: 'play', first, history: [1] }, { turn: 'next' });
+    } else if (cell !== undefined) {
+      turnTo(currentPage().links[cell]);
+    } else if ('again' in pressed.dataset) {
+      playAgain();
+    }
+  });
+
+  // ---------- saved state ----------
+  function isState(saved) {
+    if (!['film', 'buried', 'cover', 'intro', 'title', 'play'].includes(saved?.view)) return false;
+    if (!['reader', 'bolt'].includes(saved.first) || typeof saved.told !== 'boolean') return false;
+    if (!whole(saved.seed) || !whole(saved.games)) return false;
+    if (!Array.isArray(saved.history) || !saved.history.length) return false;
+    const { count } = volumesFor(saved.seed)[saved.first];
+    return saved.history.every((n) => whole(n, 1, count));
+  }
+
+  const start = (saved) => {
+    settle();
+    if (isState(saved)) state = saved;
+    else saveEdition();
+    $('cover-bolt').innerHTML = boltSvg();
+    $('rear-bolt').innerHTML = rearSvg();
+    $('shy').textContent = say('shy');
+    render();
+    restartIdle();
+  };
+  window.claude?.hot?.snapshot?.(() => state);
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+  else start(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>

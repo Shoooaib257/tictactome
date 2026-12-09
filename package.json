@@ -1,0 +1,11 @@
+{
+  "name": "bolt-storybook",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A storybook where Bolt the robot plays noughts & crosses by turning pages.",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs"
+  }
+}
